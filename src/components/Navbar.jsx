@@ -156,17 +156,23 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
                             {user.firstName} {user.lastName}
                           </p>
                           <div className="mt-3 inline-flex items-center space-x-1.5 px-2.5 py-1 bg-white/10 backdrop-blur-md rounded-md border border-white/10">
-                            {(user.role === 'LANDLORD' || user.role === 'ADMIN') && (
+                            {(user.role?.toUpperCase() === 'LANDLORD' || user.role?.toUpperCase() === 'ADMIN') && (
                               <Crown className="w-3 h-3 text-amber-400" />
                             )}
                             <span className="text-[9px] font-bold text-gray-100 uppercase tracking-widest">
-                              {user.role === 'USER' ? 'Guest' : 'Host'}
+                              {user.role?.toUpperCase() === 'ADMIN'
+                                ? 'Admin'
+                                : user.role?.toUpperCase() === 'SUPPORT_AGENT'
+                                  ? 'Support Agent'
+                                  : user.role?.toUpperCase() === 'LANDLORD'
+                                    ? 'Host'
+                                    : 'Guest'}
                             </span>
                           </div>
                         </div>
                         
                         <div className="mt-2 space-y-1">
-                          {(user.role?.toUpperCase() === 'LANDLORD' || user.role?.toUpperCase() === 'ADMIN') && (
+                          {['LANDLORD', 'ADMIN', 'SUPPORT_AGENT'].includes(user.role?.toUpperCase()) && (
                             <button
                               onClick={async () => {
                                 setIsMenuOpen(false);
@@ -185,31 +191,34 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
                             </button>
                           )}
 
-                          <button
-                            onClick={() => { setIsMenuOpen(false); navigate('/dashboard/guest?tab=ALL'); }}
-                            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 transition-all group"
-                          >
-                            <div className="flex items-center space-x-3">
-                              <div className="bg-gray-100 p-2 rounded-lg group-hover:bg-brand-primary/10 group-hover:text-brand-primary transition-colors text-gray-500">
-                                <Map className="w-4 h-4" />
-                              </div>
-                              <span className="text-sm font-bold text-gray-700 group-hover:text-gray-900">My Trips</span>
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-brand-primary group-hover:translate-x-1 transition-all" />
-                          </button>
+                          {!['ADMIN', 'SUPPORT_AGENT'].includes(user.role?.toUpperCase()) && (
+                            <>
+                              <button
+                                onClick={() => { setIsMenuOpen(false); navigate('/dashboard/guest?tab=ALL'); }}
+                                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 transition-all group"
+                              >
+                                <div className="flex items-center space-x-3">
+                                  <div className="bg-gray-100 p-2 rounded-lg group-hover:bg-brand-primary/10 group-hover:text-brand-primary transition-colors text-gray-500">
+                                  </div>
+                                  <span className="text-sm font-bold text-gray-700 group-hover:text-gray-900">My Trips</span>
+                                </div>
+                                <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-brand-primary group-hover:translate-x-1 transition-all" />
+                              </button>
 
-                          <button
-                            onClick={() => { setIsMenuOpen(false); navigate('/dashboard/guest?tab=FAVORITES'); }}
-                            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 transition-all group"
-                          >
-                            <div className="flex items-center space-x-3">
-                              <div className="bg-gray-100 p-2 rounded-lg group-hover:bg-brand-primary/10 group-hover:text-brand-primary transition-colors text-gray-500">
-                                <Heart className="w-4 h-4" />
-                              </div>
-                              <span className="text-sm font-bold text-gray-700 group-hover:text-gray-900">Saved Stays</span>
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-brand-primary group-hover:translate-x-1 transition-all" />
-                          </button>
+                              <button
+                                onClick={() => { setIsMenuOpen(false); navigate('/dashboard/guest?tab=FAVORITES'); }}
+                                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 transition-all group"
+                              >
+                                <div className="flex items-center space-x-3">
+                                  <div className="bg-gray-100 p-2 rounded-lg group-hover:bg-brand-primary/10 group-hover:text-brand-primary transition-colors text-gray-500">
+                                    <Heart className="w-4 h-4" />
+                                  </div>
+                                  <span className="text-sm font-bold text-gray-700 group-hover:text-gray-900">Saved Stays</span>
+                                </div>
+                                <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-brand-primary group-hover:translate-x-1 transition-all" />
+                              </button>
+                            </>
+                          )}
 
                           {user.role?.toUpperCase() === 'USER' && (
                             <button
@@ -261,32 +270,32 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
                       <div className="p-1">
                         <div className="relative bg-black rounded-2xl p-6 border border-neutral-800 shadow-2xl text-left">
   
-  {/* Architectural Corner Accent */}
-  <div className="flex items-center space-x-3 mb-5">
-    <div className="w-1 h-3.5 bg-amber-400 rounded-full"></div>
-    <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-[0.25em]">
-      Member Portal
-    </span>
-  </div>
+                        {/* Architectural Corner Accent */}
+                        <div className="flex items-center space-x-3 mb-5">
+                          <div className="w-1 h-3.5 bg-amber-400 rounded-full"></div>
+                          <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-[0.25em]">
+                            Member Portal
+                          </span>
+                        </div>
 
-  {/* Headline & Subtitle */}
-  <h4 className="text-xl font-extrabold text-neutral-100 tracking-tight leading-snug">
-    Exclusive Access
-  </h4>
-  
-  <p className="text-xs font-normal text-neutral-400 mt-2 mb-6 leading-relaxed">
-    Sign in to manage your reservations, access saved shortlets, and unlock private VIP fleet rentals.
-  </p>
+                        {/* Headline & Subtitle */}
+                        <h4 className="text-xl font-extrabold text-neutral-100 tracking-tight leading-snug">
+                          Exclusive Access
+                        </h4>
+                        
+                        <p className="text-xs font-normal text-neutral-400 mt-2 mb-6 leading-relaxed">
+                          Sign in to manage your reservations, access saved shortlets, and unlock private VIP fleet rentals.
+                        </p>
 
-  {/* High-End Primary Button */}
-  <button
-    onClick={() => { setIsMenuOpen(false); setShowAuthModal(true); }}
-    className="w-full py-3.5 bg-neutral-100 hover:bg-white text-black rounded-xl text-xs font-bold tracking-wider uppercase transition-all duration-200 active:scale-[0.98]"
-  >
-    Sign In or Register
-  </button>
-  
-</div>
+                        {/* High-End Primary Button */}
+                        <button
+                          onClick={() => { setIsMenuOpen(false); setShowAuthModal(true); }}
+                          className="w-full py-3.5 bg-neutral-100 hover:bg-white text-black rounded-xl text-xs font-bold tracking-wider uppercase transition-all duration-200 active:scale-[0.98]"
+                        >
+                          Sign In or Register
+                        </button>
+                        
+                      </div>
                       </div>
                     )}
                   </div>
