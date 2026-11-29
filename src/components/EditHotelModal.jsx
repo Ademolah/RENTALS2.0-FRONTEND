@@ -24,7 +24,9 @@ const INITIAL_ROOM_STATE = {
   pricePerNight: '',
   capacity: { adults: 2, children: 0 },
   totalInventory: 1,
-  amenities: []
+  amenities: [],
+  images: [],
+  newImages: []
 };
 
 export default function EditHotelModal({ isOpen, onClose, onSuccess, hotelId }) {
@@ -70,7 +72,11 @@ export default function EditHotelModal({ isOpen, onClose, onSuccess, hotelId }) 
               country: hotel.address?.country || 'Nigeria'
             },
             amenities: hotel.amenities || [],
-            roomTypes: hotel.roomTypes || [],
+            roomTypes: (hotel.roomTypes || []).map(room => ({
+              ...room,
+              images: Array.isArray(room.images) ? room.images : [],
+              newImages: []
+            })),
             isAvailable: hotel.isAvailable !== undefined ? hotel.isAvailable : true,
             existingImages: hotel.images || [],
             newImages: []
@@ -107,12 +113,60 @@ export default function EditHotelModal({ isOpen, onClose, onSuccess, hotelId }) 
   };
 
   const addRoomType = () => {
-    setFormData(prev => ({ ...prev, roomTypes: [...prev.roomTypes, { ...INITIAL_ROOM_STATE }] }));
+    setFormData(prev => ({
+      ...prev,
+      roomTypes: [
+        ...prev.roomTypes,
+        {
+          ...INITIAL_ROOM_STATE,
+          capacity: { ...INITIAL_ROOM_STATE.capacity },
+          amenities: [],
+          images: [],
+          newImages: []
+        }
+      ]
+    }));
   };
 
   const removeRoomType = (index) => {
     if (formData.roomTypes.length === 1) return;
     setFormData(prev => ({ ...prev, roomTypes: prev.roomTypes.filter((_, i) => i !== index) }));
+  };
+
+  const handleRoomImageUpload = (roomIndex, e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setFormData(prev => {
+      const updatedRooms = [...prev.roomTypes];
+      updatedRooms[roomIndex] = {
+        ...updatedRooms[roomIndex],
+        newImages: [...(updatedRooms[roomIndex].newImages || []), ...files]
+      };
+      return { ...prev, roomTypes: updatedRooms };
+    });
+    e.target.value = '';
+  };
+
+  const removeExistingRoomImage = (roomIndex, imgIndex) => {
+    setFormData(prev => {
+      const updatedRooms = [...prev.roomTypes];
+      updatedRooms[roomIndex] = {
+        ...updatedRooms[roomIndex],
+        images: (updatedRooms[roomIndex].images || []).filter((_, i) => i !== imgIndex)
+      };
+      return { ...prev, roomTypes: updatedRooms };
+    });
+  };
+
+  const removeNewRoomImage = (roomIndex, fileIndex) => {
+    setFormData(prev => {
+      const updatedRooms = [...prev.roomTypes];
+      updatedRooms[roomIndex] = {
+        ...updatedRooms[roomIndex],
+        newImages: (updatedRooms[roomIndex].newImages || []).filter((_, i) => i !== fileIndex)
+      };
+      return { ...prev, roomTypes: updatedRooms };
+    });
   };
 
   const handleImageUpload = (e) => {
@@ -146,14 +200,27 @@ export default function EditHotelModal({ isOpen, onClose, onSuccess, hotelId }) 
         : 0;
       payload.append('startingPrice', lowestPrice);
 
+      // Strip transient File arrays before serializing roomTypes JSON (retained URLs stay in room.images)
+      const serializedRoomTypes = formData.roomTypes.map(({ newImages, ...room }) => ({
+        ...room,
+        images: Array.isArray(room.images) ? room.images : []
+      }));
+
       // JSON Stringify complex objects to match backend JSON.parse() expectation
       payload.append('address', JSON.stringify(formData.address));
       payload.append('amenities', JSON.stringify(formData.amenities));
-      payload.append('roomTypes', JSON.stringify(formData.roomTypes));
+      payload.append('roomTypes', JSON.stringify(serializedRoomTypes));
       payload.append('existingImages', JSON.stringify(formData.existingImages));
 
-      // Append new files
+      // Append new hotel-level files
       formData.newImages.forEach(file => payload.append('images', file));
+
+      // Append new room-level files indexed per room (roomImages_0, roomImages_1, ...)
+      formData.roomTypes.forEach((room, index) => {
+        (room.newImages || []).forEach(file => {
+          payload.append(`roomImages_${index}`, file);
+        });
+      });
 
       await updateHotel(hotelId, payload);
       
@@ -284,7 +351,7 @@ export default function EditHotelModal({ isOpen, onClose, onSuccess, hotelId }) 
               <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">3. Room Inventory</h3>
               <div className="space-y-4">
                 {formData.roomTypes.map((room, index) => (
-                  <div key={index} className="bg-white border-2 border-gray-100 rounded-2xl p-5 relative group">
+                  <div key={index} className="bg-white border-2 border-gray-100 rounded-2xl p-5 relative group space-y-4">
                     {formData.roomTypes.length > 1 && (
                       <button type="button" onClick={() => removeRoomType(index)} className="absolute top-4 right-4 p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors">
                         <Trash2 className="w-4 h-4" />
@@ -304,6 +371,57 @@ export default function EditHotelModal({ isOpen, onClose, onSuccess, hotelId }) 
                           <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Total Rooms</label>
                           <input type="number" value={room.totalInventory} onChange={(e) => handleRoomChange(index, 'totalInventory', e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-bold" />
                         </div>
+                      </div>
+                    </div>
+
+                    {/* Room-Specific Photos */}
+                    <div className="pt-3 border-t border-gray-100">
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-widest">
+                          Room Photos
+                        </label>
+                        <span className="text-[10px] font-bold text-gray-400">
+                          {(room.images?.length || 0) + (room.newImages?.length || 0)} photo(s)
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5">
+                        {(room.images || []).map((imgUrl, imgIdx) => (
+                          <div key={`room-${index}-old-${imgIdx}`} className="relative aspect-square rounded-xl overflow-hidden group/img border border-gray-200">
+                            <img src={imgUrl} alt={`${room.name || 'Room'} ${imgIdx + 1}`} className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => removeExistingRoomImage(index, imgIdx)}
+                              className="absolute top-1 right-1 bg-white/90 text-red-500 p-1 rounded-md opacity-0 group-hover/img:opacity-100 transition-all shadow-sm"
+                              title="Remove photo"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        {(room.newImages || []).map((file, fileIdx) => (
+                          <div key={`room-${index}-new-${fileIdx}`} className="relative aspect-square rounded-xl overflow-hidden group/img border-2 border-brand-primary shadow-sm">
+                            <img src={URL.createObjectURL(file)} alt={`New ${room.name || 'Room'} ${fileIdx + 1}`} className="w-full h-full object-cover opacity-85" />
+                            <button
+                              type="button"
+                              onClick={() => removeNewRoomImage(index, fileIdx)}
+                              className="absolute top-1 right-1 bg-white/90 text-red-500 p-1 rounded-md opacity-0 group-hover/img:opacity-100 transition-all shadow-sm"
+                              title="Remove photo"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        <label className="aspect-square border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center bg-gray-50 hover:bg-gray-100 cursor-pointer transition-colors">
+                          <ImageIcon className="w-4 h-4 text-gray-400 mb-0.5" />
+                          <span className="text-[9px] font-bold text-gray-500 uppercase">Add</span>
+                          <input
+                            type="file"
+                            multiple
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleRoomImageUpload(index, e)}
+                          />
+                        </label>
                       </div>
                     </div>
                   </div>
