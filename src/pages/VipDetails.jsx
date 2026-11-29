@@ -188,8 +188,6 @@ export default function VipDetails() {
 
   const images = establishment.images || [];
   const depositAmount = establishment.depositAmount || establishment.pricePerNight || 0;
-  const platformFee = Math.round(depositAmount * 0.05);
-  const grandTotal = depositAmount + platformFee;
   const formattedType = establishment.establishmentType?.replace('_', ' ') || 'VIP VENUE';
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -420,17 +418,9 @@ export default function VipDetails() {
 
               {/* Payment Math */}
               <div className="space-y-3 border-t border-white/10 pt-6 mb-8 text-sm font-medium">
-                <div className="flex justify-between text-gray-400">
-                  <span>Venue Deposit</span>
-                  <span className="text-white">₦{depositAmount.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between text-gray-400">
-                  <span>Platform Fee (5%)</span>
-                  <span className="text-white">₦{platformFee.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between items-center pt-3 border-t border-white/5">
-                  <span className="text-white font-bold">Total Guarantee</span>
-                  <span className="text-xl font-black text-amber-500">₦{grandTotal.toLocaleString()}</span>
+                <div className="flex justify-between items-center">
+                  <span className="text-white font-bold">Venue Deposit</span>
+                  <span className="text-xl font-black text-amber-500">₦{depositAmount.toLocaleString()}</span>
                 </div>
               </div>
 

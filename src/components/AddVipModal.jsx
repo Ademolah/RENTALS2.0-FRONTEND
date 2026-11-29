@@ -157,6 +157,11 @@ export default function AddVipModal({ isOpen, onClose, onEstablishmentAdded }) {
       if (serviceType === 'OTHER' && !customServiceType.trim()) return setError("Please specify the custom service type.");
     }
 
+    if (!priceAmount || Number(priceAmount) <= 0) {
+      setError("Please enter a valid price amount.");
+      return;
+    }
+
     setLoading(true);
     setError('');
 
@@ -174,7 +179,7 @@ export default function AddVipModal({ isOpen, onClose, onEstablishmentAdded }) {
       // 💡 NEW: Dynamic Payload Construction based on Category
       if (listingCategory === 'VENUE') {
         formData.append('establishmentType', establishmentType === 'OTHER' ? customCategory : establishmentType);
-        formData.append('depositAmount', priceAmount);
+        formData.append('depositAmount', Number(priceAmount));
         formData.append('dressCode', dressCode);
         formData.append('street', street);
         formData.append('open', openTime);
@@ -184,7 +189,7 @@ export default function AddVipModal({ isOpen, onClose, onEstablishmentAdded }) {
         response = await createVipEstablishment(formData);
       } else {
         formData.append('serviceType', serviceType === 'OTHER' ? customServiceType : serviceType);
-        formData.append('pricePerDay', priceAmount);
+        formData.append('pricePerDay', Number(priceAmount));
         formData.append('street', street || 'Service Area'); // Optional for services
         
         response = await createVipService(formData);
@@ -609,8 +614,8 @@ export default function AddVipModal({ isOpen, onClose, onEstablishmentAdded }) {
                   <h3 className="text-xl font-bold text-gray-900 tracking-tight">Pricing Configuration</h3>
                 </div>
                 
-                <div className="p-8 rounded-2xl border border-gray-200 bg-gray-50/50">
-                  <div className="flex justify-between items-end mb-8">
+                <div className="p-6 md:p-8 rounded-2xl border border-gray-200 bg-gray-50/50">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 mb-8">
                     <div>
                       <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">
                         {listingCategory === 'VENUE' ? 'Required Deposit' : 'Daily Rate (NGN)'}
@@ -621,18 +626,34 @@ export default function AddVipModal({ isOpen, onClose, onEstablishmentAdded }) {
                           : 'The base cost per day for this service.'}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <span className="text-4xl font-bold text-gray-900 tracking-tight">₦{Number(priceAmount).toLocaleString()}</span>
+                    <div className="flex items-center bg-white border border-gray-300 focus-within:border-gray-900 focus-within:ring-2 focus-within:ring-gray-900/10 rounded-xl px-4 py-2.5 shadow-sm transition-all">
+                      <span className="text-2xl md:text-3xl font-bold text-gray-400 mr-2 select-none">₦</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={listingCategory === 'VENUE' ? 'Required Deposit' : 'Daily Rate'}
+                        placeholder="150,000"
+                        value={priceAmount === '' ? '' : Number(priceAmount).toLocaleString()}
+                        onChange={(e) => {
+                          const digitsOnly = e.target.value.replace(/[^0-9]/g, '');
+                          setPriceAmount(digitsOnly === '' ? '' : Number(digitsOnly));
+                        }}
+                        className="w-40 md:w-48 text-right text-2xl md:text-3xl font-bold text-gray-900 tracking-tight bg-transparent outline-none"
+                      />
                     </div>
                   </div>
 
                   <input 
                     type="range" 
-                    min="20000" max="5000000" step="20000"
-                    value={priceAmount}
+                    min="10000" max="10000000" step="5000"
+                    value={Math.min(Math.max(Number(priceAmount) || 10000, 10000), 10000000)}
                     onChange={(e) => setPriceAmount(Number(e.target.value))}
                     className="w-full h-2.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-900/10"
                   />
+                  <div className="flex justify-between text-xs font-medium text-gray-400 mt-2">
+                    <span>₦10,000</span>
+                    <span>₦10,000,000+</span>
+                  </div>
                   
                   <div className="flex justify-between items-center text-sm pt-6 mt-6 border-t border-gray-200">
                     <span className="text-gray-500 font-medium">Platform Service Fee</span>
