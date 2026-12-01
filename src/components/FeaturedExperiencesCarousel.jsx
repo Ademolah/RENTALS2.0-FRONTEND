@@ -1,20 +1,15 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Building,
-  Car,
-  Crown,
-  ShieldCheck,
-  ChevronLeft,
-  ChevronRight
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { getProperties } from '../api/properties';
 import { getHotels } from '../api/hotel';
 import { getCars } from '../api/car';
 import { getVipEstablishments, getVipServices } from '../api/vip';
 
-const MAX_SHOWCASE_ITEMS = 12;
+const MAX_SHOWCASE_ITEMS = 10;
 
 const FALLBACK_IMAGES = {
+  SHORTLET: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80',
   HOTEL: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
   CAR: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80',
   VIP_VENUE: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=800&q=80',
@@ -57,6 +52,7 @@ const formatLocation = (item, fallbackCity) => {
 
 export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos' }) {
   const [rawData, setRawData] = useState({
+    shortlets: [],
     hotels: [],
     cars: [],
     vipVenues: [],
@@ -65,6 +61,7 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
   const [loading, setLoading] = useState(true);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+  const [hasScrolled, setHasScrolled] = useState(false);
   const scrollContainerRef = useRef(null);
 
   useEffect(() => {
@@ -72,7 +69,8 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
 
     async function fetchCrossVerticalListings() {
       setLoading(true);
-      const [hotelsRes, carsRes, venuesRes, servicesRes] = await Promise.allSettled([
+      const [shortletsRes, hotelsRes, carsRes, venuesRes, servicesRes] = await Promise.allSettled([
+        getProperties({ category: 'SHORTLET' }),
         getHotels(),
         getCars(),
         getVipEstablishments(),
@@ -82,6 +80,10 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
       if (!isMounted) return;
 
       setRawData({
+        shortlets:
+          shortletsRes.status === 'fulfilled'
+            ? extractList(shortletsRes.value, ['properties'])
+            : [],
         hotels:
           hotelsRes.status === 'fulfilled'
             ? extractList(hotelsRes.value, ['hotels', 'properties'])
@@ -110,6 +112,20 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
 
   const mixedItems = useMemo(() => {
     const targetCity = activeCityContext.toLowerCase().trim();
+
+    const shortlets = rawData.shortlets
+      .filter((s) => s && s.isAvailable !== false && matchesCity(s, targetCity, false))
+      .map((s) => ({
+        key: `shortlet-${s._id}`,
+        type: 'SHORTLET',
+        badge: 'Shortlet',
+        route: `/property/${s._id}`,
+        title: s.title || 'Luxury Shortlet',
+        location: formatLocation(s, activeCityContext),
+        image: s.images?.[0] || FALLBACK_IMAGES.SHORTLET,
+        price: Number(s.pricePerNight || s.price || 0),
+        unit: 'night'
+      }));
 
     const hotels = rawData.hotels
       .filter((h) => h && h.isAvailable !== false && matchesCity(h, targetCity, false))
@@ -173,8 +189,8 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
         unit: 'day'
       }));
 
-    // Round-robin interleave across Hotels, Cars, VIP Venues, and VIP Services
-    const buckets = [hotels, cars, vipVenues, vipServices];
+    // Round-robin interleave across Shortlets, Hotels, Cars, VIP Venues, and VIP Services (capped at 10)
+    const buckets = [shortlets, hotels, cars, vipVenues, vipServices];
     const interleaved = [];
     let pointer = 0;
 
@@ -196,9 +212,19 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
   const updateScrollButtons = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
+    if (el.scrollLeft > 8) {
+      setHasScrolled(true);
+    }
     setCanScrollLeft(el.scrollLeft > 8);
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
   };
+
+  useEffect(() => {
+    setHasScrolled(false);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollLeft = 0;
+    }
+  }, [activeCityContext]);
 
   useEffect(() => {
     updateScrollButtons();
@@ -217,27 +243,16 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
   };
 
   const renderCategoryBadge = (item) => {
-    if (item.type === 'HOTEL') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-white/95 text-gray-900 shadow-sm backdrop-blur-md">
-          <Building className="w-3 h-3 text-brand-primary shrink-0" />
-          <span>{item.badge}</span>
-        </span>
-      );
-    }
-    if (item.type === 'CAR') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-white/95 text-gray-900 shadow-sm backdrop-blur-md">
-          <Car className="w-3 h-3 text-gray-800 shrink-0" />
-          <span>{item.badge}</span>
-        </span>
-      );
-    }
-    const VipIcon = item.type === 'VIP_VENUE' ? Crown : ShieldCheck;
+    const isVip = item.type === 'VIP_VENUE' || item.type === 'VIP_SERVICE';
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-gray-950/90 text-amber-400 border border-amber-400/30 shadow-sm backdrop-blur-md">
-        <VipIcon className="w-3 h-3 shrink-0" />
-        <span>{item.badge}</span>
+      <span
+        className={`inline-block px-2.5 py-1 rounded-md text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest shadow-sm backdrop-blur-md ${
+          isVip
+            ? 'bg-gray-950/90 text-amber-400 border border-amber-400/30'
+            : 'bg-white/95 text-gray-900'
+        }`}
+      >
+        {item.badge}
       </span>
     );
   };
@@ -255,7 +270,7 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
             Explore {activeCityContext} Experiences
           </h2>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Hotels, luxury cars &amp; VIP access ready to book
+            Shortlets, hotels, luxury cars &amp; VIP access ready to book
           </p>
         </div>
 
@@ -283,74 +298,88 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
         )}
       </div>
 
-      {/* Horizontal Scroll Track */}
-      <div
-        ref={scrollContainerRef}
-        onScroll={updateScrollButtons}
-        className="flex gap-3.5 sm:gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {loading
-          ? Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={`skeleton-${idx}`}
-                className="w-[172px] sm:w-[216px] md:w-[236px] shrink-0 snap-start animate-pulse"
-              >
-                <div className="aspect-[4/3] rounded-2xl bg-gray-100 mb-2.5" />
-                <div className="h-3.5 bg-gray-100 rounded-md w-4/5 mb-1.5" />
-                <div className="h-3 bg-gray-100 rounded-md w-3/5 mb-1.5" />
-                <div className="h-3.5 bg-gray-100 rounded-md w-1/2" />
-              </div>
-            ))
-          : mixedItems.map((item) => (
-              <Link
-                key={item.key}
-                to={item.route}
-                className="group w-[172px] sm:w-[216px] md:w-[236px] shrink-0 snap-start block focus:outline-none"
-              >
-                {/* Card Media */}
-                <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 mb-2.5 border border-gray-100">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = FALLBACK_IMAGES[item.type];
-                    }}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                  />
-                  <div className="absolute top-2.5 left-2.5">
-                    {renderCategoryBadge(item)}
-                  </div>
-                </div>
+      {/* Carousel Wrapper with Blinking Right Scroll Hint */}
+      <div className="relative">
+        {!loading && !hasScrolled && canScrollRight && (
+          <button
+            type="button"
+            onClick={() => handleScroll('right')}
+            aria-label="Scroll right for more experiences"
+            className="absolute right-1.5 top-[38%] -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white/95 backdrop-blur-md border border-gray-200/80 shadow-lg flex items-center justify-center text-gray-900 animate-pulse hover:scale-105 active:scale-95 transition-transform"
+          >
+            <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+          </button>
+        )}
 
-                {/* Card Copy */}
-                <div className="space-y-0.5 px-0.5">
-                  <h3 className="text-xs sm:text-sm font-bold text-gray-900 truncate group-hover:text-brand-primary transition-colors">
-                    {item.title}
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-gray-500 truncate">
-                    {item.location}
-                  </p>
-                  <p className="text-xs sm:text-sm text-gray-900 pt-0.5">
-                    {item.price > 0 ? (
-                      <>
-                        <span className="font-extrabold">
-                          ₦{item.price.toLocaleString()}
-                        </span>{' '}
-                        <span className="text-gray-500 font-normal text-[11px] sm:text-xs">
-                          {item.unit === 'deposit' ? 'deposit' : `/ ${item.unit}`}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="font-semibold text-gray-600 text-xs">
-                        View details
-                      </span>
-                    )}
-                  </p>
+        {/* Horizontal Scroll Track */}
+        <div
+          ref={scrollContainerRef}
+          onScroll={updateScrollButtons}
+          className="flex gap-3.5 sm:gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {loading
+            ? Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={`skeleton-${idx}`}
+                  className="w-[172px] sm:w-[216px] md:w-[236px] shrink-0 snap-start animate-pulse"
+                >
+                  <div className="aspect-[4/3] rounded-2xl bg-gray-100 mb-2.5" />
+                  <div className="h-3.5 bg-gray-100 rounded-md w-4/5 mb-1.5" />
+                  <div className="h-3 bg-gray-100 rounded-md w-3/5 mb-1.5" />
+                  <div className="h-3.5 bg-gray-100 rounded-md w-1/2" />
                 </div>
-              </Link>
-            ))}
+              ))
+            : mixedItems.map((item) => (
+                <Link
+                  key={item.key}
+                  to={item.route}
+                  className="group w-[172px] sm:w-[216px] md:w-[236px] shrink-0 snap-start block focus:outline-none"
+                >
+                  {/* Card Media */}
+                  <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 mb-2.5 border border-gray-100">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = FALLBACK_IMAGES[item.type];
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                    />
+                    <div className="absolute top-2.5 left-2.5">
+                      {renderCategoryBadge(item)}
+                    </div>
+                  </div>
+
+                  {/* Card Copy */}
+                  <div className="space-y-0.5 px-0.5">
+                    <h3 className="text-xs sm:text-sm font-bold text-gray-900 truncate group-hover:text-brand-primary transition-colors">
+                      {item.title}
+                    </h3>
+                    <p className="text-[11px] sm:text-xs text-gray-500 truncate">
+                      {item.location}
+                    </p>
+                    <p className="text-xs sm:text-sm text-gray-900 pt-0.5">
+                      {item.price > 0 ? (
+                        <>
+                          <span className="font-extrabold">
+                            ₦{item.price.toLocaleString()}
+                          </span>{' '}
+                          <span className="text-gray-500 font-normal text-[11px] sm:text-xs">
+                            {item.unit === 'deposit' ? 'deposit' : `/ ${item.unit}`}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="font-semibold text-gray-600 text-xs">
+                          View details
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+        </div>
       </div>
     </section>
   );

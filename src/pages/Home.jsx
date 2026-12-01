@@ -11,15 +11,33 @@ import FloatingPriceTag from '../components/FloatingPriceTag';
 import CitySwitcher from '../components/CitySwitcher';
 import { parseBookedRanges, rangeOverlapsBooking } from '../utils/availability';
 
+const MOBILE_VERTICAL_CAP = 6;
+
+const mapPropertyCardProps = (item, activeCityContext) => ({
+  id: item._id,
+  title: item.title,
+  location: item.address?.city && item.address?.state
+    ? `${item.address.city}, ${item.address.state}`
+    : item.address?.city || item.address?.state || `${activeCityContext}, Nigeria`,
+  price: Number(item.pricePerNight || item.price || 0),
+  rating: item.rating || 0,
+  numReviews: item.numReviews || 0,
+  dates: "Available Now",
+  isRentalVerified: item.isVerified ?? true,
+  isAvailable: item.isAvailable,
+  images: item.images,
+  image: item.images && item.images.length > 0
+    ? item.images[0]
+    : "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80"
+});
+
 export default function Home({
   searchFilters = {},
   activeCategory = 'SHORTLET',
-  activeCityContext = 'Lagos', // Default to Lagos if not set
+  activeCityContext = 'Lagos',
   onCityChange
 }) {
   const [listings, setListings] = useState([]);
-  // Everything available in the active city that matches guests/dates, ignoring only the
-  // free-text neighborhood/keyword search — shown as a fallback when that search comes up empty.
   const [fallbackListings, setFallbackListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const searchTerm = (searchFilters.location || '').toLowerCase().trim();
@@ -48,14 +66,9 @@ export default function Home({
           ? responseData
           : responseData?.data?.properties || responseData?.data?.cars || responseData?.properties || responseData?.cars || (Array.isArray(responseData?.data) ? responseData.data : []);
 
-        // A host can pause a listing (isAvailable: false) — paused listings must not be
-        // discoverable by guests at all, not just blocked at booking time.
         results = results.filter(item => item.isAvailable !== false);
 
         // --- CITY CONTEXT ENFORCEMENT ---
-        // Always filter by the active selected city (Lagos/Abuja). The free-text search term
-        // is applied separately below, so a fallback list ("available in this city") can still
-        // be shown when that term matches nothing.
         const targetCity = activeCityContext.toLowerCase().trim();
 
         if (normalizedCategory !== 'car') {
@@ -69,7 +82,6 @@ export default function Home({
                    street.includes(targetCity);
           });
         } else {
-          // Cars with no saved location display as Lagos on their card, so they stay under Lagos
           results = results.filter(item => {
             const city = (item.location?.city || '').toLowerCase();
             const state = (item.location?.state || '').toLowerCase();
@@ -97,17 +109,13 @@ export default function Home({
           results = results.filter(item => {
             const bookedRanges = parseBookedRanges(item);
             if (bookedRanges.length === 0) return true;
-
-            const hasOverlap = rangeOverlapsBooking(reqStart, reqEnd, bookedRanges);
-
-            return !hasOverlap;
+            return !rangeOverlapsBooking(reqStart, reqEnd, bookedRanges);
           });
         }
 
-        // This city/guests/dates-matched set is the fallback shown when the search term below matches nothing
         setFallbackListings(results);
 
-        // --- SEARCH BAR SPECIFIC FILTER (keyword / neighborhood) ---
+        // --- SEARCH BAR SPECIFIC FILTER ---
         const searchStr = (searchFilters.location || '').toLowerCase().trim();
         let finalResults = results;
         if (searchStr) {
@@ -138,6 +146,7 @@ export default function Home({
 
   const isHotel = activeCategory.toLowerCase() === 'hotel';
   const isVip = activeCategory.toLowerCase() === 'vip' || activeCategory.toLowerCase() === 'vip reservation';
+  const isCar = activeCategory.toLowerCase() === 'car';
   const isDefaultShortletView = activeCategory.toLowerCase() === 'shortlet';
   const hasActiveSearch = Boolean(
     searchTerm ||
@@ -147,11 +156,15 @@ export default function Home({
     Number(searchFilters.children) > 0
   );
 
+  const displayedListings = listings.length === 0 ? fallbackListings : listings;
+  const mobileVerticalListings = displayedListings.slice(0, MOBILE_VERTICAL_CAP);
+  const mobileHorizontalListings = displayedListings.slice(MOBILE_VERTICAL_CAP);
+
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <CitySwitcher activeCity={activeCityContext} onChange={onCityChange} />
 
-      {/* Top Horizontal Showcase (Hotels, Cars & VIPs) on Default Homepage */}
+      {/* Top Horizontal Showcase on Default Homepage */}
       {isDefaultShortletView && !hasActiveSearch && (
         <FeaturedExperiencesCarousel activeCityContext={activeCityContext} />
       )}
@@ -160,7 +173,6 @@ export default function Home({
       {isHotel ? (
         <HotelListingView activeCityContext={activeCityContext} searchFilters={searchFilters} />
       ) : isVip ? (
-        /* VIP View now falls back gracefully to activeCityContext so it never renders blank */
         <VipListingView 
           defaultLocation={searchFilters.location || activeCityContext} 
           defaultService={searchFilters.serviceType}
@@ -184,14 +196,14 @@ export default function Home({
       ) : (
         <>
           {isDefaultShortletView && !hasActiveSearch && (
-            <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center justify-between mb-4 sm:mb-5">
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight">
                 Shortlets in {activeCityContext}
               </h2>
             </div>
           )}
 
-          {activeCategory.toLowerCase() === 'car' && (
+          {isCar && (
             <div className="mb-10 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
               <h2 className="text-3xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-brand-primary to-blue-600 mb-4 tracking-tight">
                 Save More, Travel More.
@@ -211,34 +223,93 @@ export default function Home({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 gap-y-10">
-            {(listings.length === 0 ? fallbackListings : listings).map((item) => (
-              activeCategory.toLowerCase() === 'car' ? (
-                <CarCard key={item._id} car={item} />
-              ) : (
-                <PropertyCard
-                  key={item._id}
-                  property={{
-                    id: item._id,
-                    title: item.title,
-                    location: item.address?.city && item.address?.state
-                      ? `${item.address.city}, ${item.address.state}`
-                      : item.address?.city || item.address?.state || `${activeCityContext}, Nigeria`,
-                    price: Number(item.pricePerNight || item.price || 0),
-                    rating: item.rating || 0, // ✅ Pass raw number
-                    numReviews: item.numReviews || 0, // ✅ Ensure numReviews is passed down
-                    dates: "Available Now",
-                    isRentalVerified: item.isVerified ?? true,
-                    isAvailable: item.isAvailable,
-                    images: item.images, // ✅ Pass the full array instead of just 'image' to match the Card's expectation
-                    image: item.images && item.images.length > 0
-                      ? item.images[0]
-                      : "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80"
-                  }}
-                />
-              )
-            ))}
-          </div>
+          {isCar ? (
+            <>
+              {/* Mobile Layout: Capped at 6 compact cards vertically, remainder in horizontal snap shelf */}
+              <div className="sm:hidden">
+                <div className="grid grid-cols-2 gap-x-3.5 gap-y-6">
+                  {mobileVerticalListings.map((item) => (
+                    <CarCard key={item._id} car={item} />
+                  ))}
+                </div>
+
+                {mobileHorizontalListings.length > 0 && (
+                  <div className="mt-8 pt-6 border-t border-gray-100">
+                    <div className="flex items-center justify-between mb-3.5">
+                      <h3 className="text-base font-bold text-gray-900 tracking-tight">
+                        More rides in {activeCityContext}
+                      </h3>
+                      <span className="text-xs font-semibold text-gray-400">
+                        {mobileHorizontalListings.length} more
+                      </span>
+                    </div>
+
+                    <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                      {mobileHorizontalListings.map((item) => (
+                        <div key={item._id} className="w-[172px] shrink-0 snap-start">
+                          <CarCard car={item} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop & Tablet Grid */}
+              <div className="hidden sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 gap-y-10">
+                {displayedListings.map((item) => (
+                  <CarCard key={item._id} car={item} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Mobile Layout: Capped at 6 compact cards vertically, remainder in horizontal snap shelf */}
+              <div className="sm:hidden">
+                <div className="grid grid-cols-2 gap-x-3.5 gap-y-6">
+                  {mobileVerticalListings.map((item) => (
+                    <PropertyCard
+                      key={item._id}
+                      property={mapPropertyCardProps(item, activeCityContext)}
+                    />
+                  ))}
+                </div>
+
+                {mobileHorizontalListings.length > 0 && (
+                  <div className="mt-8 pt-6 border-t border-gray-100">
+                    <div className="flex items-center justify-between mb-3.5">
+                      <h3 className="text-base font-bold text-gray-900 tracking-tight">
+                        More stays in {activeCityContext}
+                      </h3>
+                      <span className="text-xs font-semibold text-gray-400">
+                        {mobileHorizontalListings.length} more
+                      </span>
+                    </div>
+
+                    <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                      {mobileHorizontalListings.map((item) => (
+                        <div key={item._id} className="w-[172px] shrink-0 snap-start">
+                          <PropertyCard
+                            property={mapPropertyCardProps(item, activeCityContext)}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop & Tablet Grid */}
+              <div className="hidden sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 gap-y-10">
+                {displayedListings.map((item) => (
+                  <PropertyCard
+                    key={item._id}
+                    property={mapPropertyCardProps(item, activeCityContext)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
           <FloatingPriceTag />
         </>
       )}
