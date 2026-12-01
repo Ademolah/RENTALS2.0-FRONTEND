@@ -1,153 +1,120 @@
-import { useState, useEffect } from 'react';
-import { 
-  MapPin, Star, Coffee, Wifi, ChevronRight, Clock, 
-  Droplets, Bed, Utensils, Car, CheckCircle2, Wine, Loader2, Users, Leaf
+import { useState, useEffect, useMemo } from 'react';
+import {
+  MapPin,
+  Star,
+  Coffee,
+  ArrowUpRight,
+  Loader2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getHotels } from '../api/hotel'; 
+import { getHotels } from '../api/hotel';
+import { shuffleArray } from '../utils/shuffle';
 
 const MOBILE_VERTICAL_CAP = 6;
+const FALLBACK_HOTEL_IMAGE =
+  'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80';
 
-const getAmenityIcon = (amenity) => {
-  if (!amenity) return CheckCircle2;
-  const name = amenity.toLowerCase();
-  if (name.includes('wifi') || name.includes('internet')) return Wifi;
-  if (name.includes('pool') || name.includes('swim')) return Droplets;
-  if (name.includes('bed') || name.includes('room') || name.includes('suite')) return Bed;
-  if (name.includes('food') || name.includes('restaurant') || name.includes('dining')) return Utensils;
-  if (name.includes('bar') || name.includes('lounge')) return Wine;
-  if (name.includes('park') || name.includes('valet') || name.includes('garage')) return Car;
-  if (name.includes('spa') || name.includes('massage')) return Leaf;
-  if (name.includes('gym') || name.includes('fitness')) return Users;
-  return CheckCircle2; 
-};
+export const PremiumHotelCard = ({ hotel }) => {
+  const coverImage =
+    hotel.images && hotel.images.length > 0 ? hotel.images[0] : FALLBACK_HOTEL_IMAGE;
 
-const PremiumHotelCard = ({ hotel }) => {
-  const coverImage = hotel.images && hotel.images.length > 0
-    ? hotel.images[0]
-    : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80';
-  const locationString = hotel.address ? `${hotel.address.city}, ${hotel.address.state}` : 'Location unavailable';
-  const displayAmenities = hotel.amenities ? hotel.amenities.slice(0, 3) : [];
-  
-  const reviewsCount = hotel.numReviews || hotel.reviewsCount || 0;
-  const rating = hotel.rating || 0;
+  const locationString = hotel.address
+    ? [hotel.address.city, hotel.address.state].filter(Boolean).join(', ')
+    : 'Location unavailable';
 
-  const getRatingText = (val) => {
-    if (val >= 4.5) return 'Superb';
-    if (val >= 4.0) return 'Very Good';
-    if (val >= 3.0) return 'Good';
-    return 'Fair';
-  };
+  const conciseAmenities = Array.isArray(hotel.amenities)
+    ? hotel.amenities.filter(Boolean).slice(0, 3)
+    : [];
 
-  const mockUrgencies = [
-    "Only 2 rooms left on our site",
-    "Booked 4 times in the last 24 hours",
-    "High demand - 6 looking right now",
-    "Last booked 1 hour ago",
-    null 
-  ];
-  const charCode = hotel._id ? hotel._id.charCodeAt(hotel._id.length - 1) : 0;
-  const displayUrgency = hotel.urgency || mockUrgencies[charCode % mockUrgencies.length];
+  const reviewsCount = Number(hotel.numReviews || hotel.reviewsCount || 0);
+  const rating = Number(hotel.rating || 0);
+  const startingPrice = Number(hotel.startingPrice || hotel.pricePerNight || 0);
 
   return (
     <Link to={`/hotel/${hotel._id}`} className="group block h-full">
-      <div className="bg-white border border-gray-200/90 sm:border-gray-200 hover:border-gray-900 transition-colors duration-300 overflow-hidden relative flex flex-col h-full rounded-2xl shadow-sm hover:shadow-xl">
-        
-        {/* Image Hero */}
-        <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
-          <img 
-            src={coverImage} 
-            alt={hotel.title} 
+      <article className="bg-white border border-gray-200/80 hover:border-gray-900 rounded-2xl overflow-hidden flex flex-col h-full shadow-sm hover:shadow-xl transition-all duration-300">
+        {/* Media Frame: 4:3 on mobile for grid harmony, sleek 16:11 on desktop */}
+        <div className="relative aspect-[4/3] sm:aspect-[16/11] overflow-hidden bg-gray-100">
+          <img
+            src={coverImage}
+            alt={hotel.title}
             loading="lazy"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = FALLBACK_HOTEL_IMAGE;
+            }}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-[cubic-bezier(0.25,1,0.5,1)]"
           />
-          
-          {/* Rating Badge (compact pill on mobile, full score block on desktop) */}
-          <div className="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 flex items-center space-x-2">
-            <div className="hidden sm:flex flex-col items-end">
-              <span className="text-white font-bold text-sm drop-shadow-md">
-                {reviewsCount > 0 ? getRatingText(rating) : 'New Listing'}
-              </span>
-              <span className="text-white text-[10px] font-medium drop-shadow-md">
-                {reviewsCount} review{reviewsCount !== 1 ? 's' : ''}
-              </span>
+
+          <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />
+
+          {/* Top-Left Breakfast Pill */}
+          {hotel.hasBreakfast && (
+            <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-white/95 backdrop-blur-md text-gray-900 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider shadow-sm">
+              <Coffee className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-600 shrink-0" />
+              <span>Breakfast</span>
             </div>
-            <div className="bg-brand-primary text-white font-extrabold sm:font-black text-[11px] sm:text-lg px-2 py-0.5 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-t-xl sm:rounded-bl-xl sm:rounded-br-sm shadow-md sm:shadow-lg">
-              {reviewsCount > 0 ? rating.toFixed(1) : 'New'}
-            </div>
+          )}
+
+          {/* Top-Right Frosted Rating Pill */}
+          <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-gray-950/80 backdrop-blur-md text-white text-[10px] sm:text-xs font-bold border border-white/15 shadow-sm">
+            <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-400 fill-amber-400 shrink-0" />
+            <span>{reviewsCount > 0 ? rating.toFixed(1) : 'New'}</span>
+            {reviewsCount > 0 && (
+              <span className="hidden sm:inline text-white/70 font-medium text-[10px]">
+                ({reviewsCount})
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Card Content */}
-        <div className="p-3 sm:p-5 flex flex-col flex-grow justify-between">
+        {/* Compact Card Details */}
+        <div className="p-3 sm:p-4 flex flex-col flex-grow justify-between">
           <div>
-            <div className="flex justify-between items-start mb-0.5 sm:mb-1">
-              <h3 className="text-[13px] sm:text-xl font-bold sm:font-black text-gray-900 tracking-tight group-hover:text-brand-primary transition-colors truncate">
-                {hotel.title}
-              </h3>
-            </div>
-            
-            <div className="flex items-center text-gray-500 text-[11px] sm:text-xs font-medium mb-2 sm:mb-4">
-              <MapPin className="hidden sm:block w-3.5 h-3.5 mr-1 shrink-0" />
-              <span className="sm:underline decoration-gray-300 underline-offset-2 truncate">{locationString}</span>
+            <h3 className="text-[13px] sm:text-base font-bold text-gray-900 tracking-tight truncate group-hover:text-brand-primary transition-colors">
+              {hotel.title}
+            </h3>
+
+            <div className="flex items-center text-gray-500 text-[11px] sm:text-xs font-medium mt-0.5">
+              <MapPin className="w-3 h-3 mr-1 text-gray-400 shrink-0" />
+              <span className="truncate">{locationString}</span>
             </div>
 
-            {/* Mobile-only compact breakfast perk */}
-            {hotel.hasBreakfast && (
-              <p className="sm:hidden text-[10px] font-semibold text-emerald-700 truncate mb-1">
-                Free breakfast included
+            {conciseAmenities.length > 0 && (
+              <p className="hidden sm:block text-[11px] text-gray-400 font-medium truncate mt-2">
+                {conciseAmenities.join(' · ')}
               </p>
             )}
+          </div>
 
-            {/* Desktop Amenity Pills */}
-            <div className="hidden sm:flex flex-wrap gap-2 mb-4">
-              {displayAmenities.map((amenity, idx) => {
-                const Icon = getAmenityIcon(amenity);
-                return (
-                  <span key={idx} className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-gray-600 bg-gray-50 border border-gray-200 px-2 py-1 rounded-md">
-                    <Icon className="w-3 h-3 mr-1.5" /> {amenity}
+          {/* Single-Line Price Footer */}
+          <div className="mt-2.5 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
+            <div className="min-w-0 truncate">
+              {startingPrice > 0 ? (
+                <div className="flex items-baseline gap-1 truncate">
+                  <span className="hidden sm:inline text-[11px] text-gray-400 font-medium">
+                    From
                   </span>
-                );
-              })}
-              {hotel.hasBreakfast && displayAmenities.length <= 3 && (
-                <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-green-700 bg-green-50 border border-green-200 px-2 py-1 rounded-md">
-                  <Coffee className="w-3 h-3 mr-1.5" /> Breakfast
+                  <span className="text-[13px] sm:text-base font-extrabold text-gray-900 tracking-tight">
+                    ₦{startingPrice.toLocaleString()}
+                  </span>
+                  <span className="text-gray-500 text-[10px] sm:text-xs font-normal">
+                    / night
+                  </span>
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-gray-600">
+                  View suites
                 </span>
               )}
             </div>
-          </div>
 
-          <div className="mt-2 pt-2 sm:mt-4 sm:pt-4 border-t border-gray-100 flex flex-col">
-            <div className="hidden sm:block min-h-[20px] mb-2">
-              {displayUrgency && (
-                <div className="flex items-center text-[#D32F2F] text-xs font-bold animate-in fade-in duration-500">
-                  <Clock className="w-3.5 h-3.5 mr-1.5 shrink-0" />
-                  <span className="truncate">{displayUrgency}</span>
-                </div>
-              )}
-            </div>
-            
-            <div className="flex justify-between items-end">
-              <div className="flex flex-col">
-                <span className="text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-wider sm:tracking-widest">
-                  From
-                </span>
-                <div className="flex items-baseline space-x-1">
-                  <span className="text-[13px] sm:text-2xl font-extrabold sm:font-black text-gray-900">
-                    ₦{hotel.startingPrice?.toLocaleString()}
-                  </span>
-                  <span className="text-gray-500 text-[11px] sm:text-xs font-medium">/ night</span>
-                </div>
-              </div>
-              
-              <div className="hidden sm:flex bg-gray-900 text-white p-2.5 rounded-xl group-hover:bg-brand-primary transition-colors">
-                <ChevronRight className="w-5 h-5" />
-              </div>
-            </div>
+            <span className="hidden sm:inline-flex w-7 h-7 rounded-full border border-gray-200 text-gray-700 items-center justify-center shrink-0 group-hover:bg-gray-900 group-hover:border-gray-900 group-hover:text-white transition-colors">
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </span>
           </div>
-          
         </div>
-      </div>
+      </article>
     </Link>
   );
 };
@@ -162,12 +129,13 @@ export default function HotelListingView({ activeCityContext }) {
       try {
         setLoading(true);
         const response = await getHotels();
-        const fetchedHotels = response?.data?.hotels || response?.data?.properties || response?.data || [];
+        const fetchedHotels =
+          response?.data?.hotels || response?.data?.properties || response?.data || [];
         setHotels(Array.isArray(fetchedHotels) ? fetchedHotels : []);
         setError(null);
       } catch (err) {
-        console.error("Failed to fetch hotels:", err);
-        setError("Unable to load hotels at this time.");
+        console.error('Failed to fetch hotels:', err);
+        setError('Unable to load hotels at this time.');
       } finally {
         setLoading(false);
       }
@@ -175,8 +143,14 @@ export default function HotelListingView({ activeCityContext }) {
     fetchHotels();
   }, []);
 
-  const filteredHotels = hotels.filter(
-    hotel => hotel.address?.state === activeCityContext && hotel.isAvailable !== false
+  const filteredHotels = useMemo(
+    () =>
+      shuffleArray(
+        hotels.filter(
+          (hotel) => hotel.address?.state === activeCityContext && hotel.isAvailable !== false
+        )
+      ),
+    [hotels, activeCityContext]
   );
 
   const mobileVerticalHotels = filteredHotels.slice(0, MOBILE_VERTICAL_CAP);
@@ -197,11 +171,12 @@ export default function HotelListingView({ activeCityContext }) {
             <Star className="w-8 h-8 text-gray-300" />
           </div>
           <h3 className="text-xl font-bold text-gray-900">No hotels available</h3>
-          <p className="text-gray-500 mt-2">We are currently expanding our exclusive portfolio in {activeCityContext}.</p>
+          <p className="text-gray-500 mt-2">
+            We are currently expanding our exclusive portfolio in {activeCityContext}.
+          </p>
         </div>
       ) : (
         <>
-          {/* Mobile Layout: Capped at 6 compact cards vertically, remainder in horizontal snap shelf */}
           <div className="sm:hidden">
             <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
               {mobileVerticalHotels.map((hotel) => (
@@ -231,8 +206,7 @@ export default function HotelListingView({ activeCityContext }) {
             )}
           </div>
 
-          {/* Desktop & Tablet Grid */}
-          <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 lg:gap-8">
+          <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredHotels.map((hotel) => (
               <PremiumHotelCard key={hotel._id} hotel={hotel} />
             ))}

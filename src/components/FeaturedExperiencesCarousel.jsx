@@ -5,6 +5,7 @@ import { getProperties } from '../api/properties';
 import { getHotels } from '../api/hotel';
 import { getCars } from '../api/car';
 import { getVipEstablishments, getVipServices } from '../api/vip';
+import { shuffleArray } from '../utils/shuffle';
 
 const MAX_SHOWCASE_ITEMS = 10;
 
@@ -113,83 +114,94 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
   const mixedItems = useMemo(() => {
     const targetCity = activeCityContext.toLowerCase().trim();
 
-    const shortlets = rawData.shortlets
-      .filter((s) => s && s.isAvailable !== false && matchesCity(s, targetCity, false))
-      .map((s) => ({
-        key: `shortlet-${s._id}`,
-        type: 'SHORTLET',
-        badge: 'Shortlet',
-        route: `/property/${s._id}`,
-        title: s.title || 'Luxury Shortlet',
-        location: formatLocation(s, activeCityContext),
-        image: s.images?.[0] || FALLBACK_IMAGES.SHORTLET,
-        price: Number(s.pricePerNight || s.price || 0),
-        unit: 'night'
-      }));
+    // Shuffle each category independently before round-robin interleaving
+    // so every load rotates different items while preserving cross-category variety
+    const shortlets = shuffleArray(
+      rawData.shortlets
+        .filter((s) => s && s.isAvailable !== false && matchesCity(s, targetCity, false))
+        .map((s) => ({
+          key: `shortlet-${s._id}`,
+          type: 'SHORTLET',
+          badge: 'Shortlet',
+          route: `/property/${s._id}`,
+          title: s.title || 'Luxury Shortlet',
+          location: formatLocation(s, activeCityContext),
+          image: s.images?.[0] || FALLBACK_IMAGES.SHORTLET,
+          price: Number(s.pricePerNight || s.price || 0),
+          unit: 'night'
+        }))
+    );
 
-    const hotels = rawData.hotels
-      .filter((h) => h && h.isAvailable !== false && matchesCity(h, targetCity, false))
-      .map((h) => ({
-        key: `hotel-${h._id}`,
-        type: 'HOTEL',
-        badge: 'Hotel',
-        route: `/hotel/${h._id}`,
-        title: h.title || 'Luxury Hotel',
-        location: formatLocation(h, activeCityContext),
-        image: h.images?.[0] || FALLBACK_IMAGES.HOTEL,
-        price: Number(h.startingPrice || h.pricePerNight || 0),
-        unit: 'night'
-      }));
+    const hotels = shuffleArray(
+      rawData.hotels
+        .filter((h) => h && h.isAvailable !== false && matchesCity(h, targetCity, false))
+        .map((h) => ({
+          key: `hotel-${h._id}`,
+          type: 'HOTEL',
+          badge: 'Hotel',
+          route: `/hotel/${h._id}`,
+          title: h.title || 'Luxury Hotel',
+          location: formatLocation(h, activeCityContext),
+          image: h.images?.[0] || FALLBACK_IMAGES.HOTEL,
+          price: Number(h.startingPrice || h.pricePerNight || 0),
+          unit: 'night'
+        }))
+    );
 
-    const cars = rawData.cars
-      .filter((c) => c && c.isAvailable !== false && matchesCity(c, targetCity, true))
-      .map((c) => {
-        const carName =
-          c.title ||
-          [c.year, c.make, c.carModel || c.model].filter(Boolean).join(' ') ||
-          'Chauffeur Car';
-        return {
-          key: `car-${c._id}`,
-          type: 'CAR',
-          badge: 'Car Rental',
-          route: `/cars/${c._id}`,
-          title: carName,
-          location: formatLocation(c, activeCityContext),
-          image: c.images?.[0] || FALLBACK_IMAGES.CAR,
-          price: Number(c.pricePerDay || c.dailyRate || c.price || 0),
+    const cars = shuffleArray(
+      rawData.cars
+        .filter((c) => c && c.isAvailable !== false && matchesCity(c, targetCity, true))
+        .map((c) => {
+          const carName =
+            c.title ||
+            [c.year, c.make, c.carModel || c.model].filter(Boolean).join(' ') ||
+            'Chauffeur Car';
+          return {
+            key: `car-${c._id}`,
+            type: 'CAR',
+            badge: 'Car Rental',
+            route: `/cars/${c._id}`,
+            title: carName,
+            location: formatLocation(c, activeCityContext),
+            image: c.images?.[0] || FALLBACK_IMAGES.CAR,
+            price: Number(c.pricePerDay || c.dailyRate || c.price || 0),
+            unit: 'day'
+          };
+        })
+    );
+
+    const vipVenues = shuffleArray(
+      rawData.vipVenues
+        .filter((v) => v && v.isAvailable !== false && matchesCity(v, targetCity, false))
+        .map((v) => ({
+          key: `vip-venue-${v._id}`,
+          type: 'VIP_VENUE',
+          badge: 'VIP Venue',
+          route: `/vip/${v._id}`,
+          title: v.title || 'VIP Lounge',
+          location: formatLocation(v, activeCityContext),
+          image: v.images?.[0] || FALLBACK_IMAGES.VIP_VENUE,
+          price: Number(v.depositAmount || v.pricePerNight || 0),
+          unit: 'deposit'
+        }))
+    );
+
+    const vipServices = shuffleArray(
+      rawData.vipServices
+        .filter((s) => s && s.isAvailable !== false && matchesCity(s, targetCity, false))
+        .map((s) => ({
+          key: `vip-service-${s._id}`,
+          type: 'VIP_SERVICE',
+          badge: 'VIP Service',
+          route: `/vip/services/${s._id}`,
+          title: s.title || 'VIP Concierge',
+          location: formatLocation(s, activeCityContext),
+          image: s.images?.[0] || FALLBACK_IMAGES.VIP_SERVICE,
+          price: Number(s.pricePerDay || s.price || 0),
           unit: 'day'
-        };
-      });
+        }))
+    );
 
-    const vipVenues = rawData.vipVenues
-      .filter((v) => v && v.isAvailable !== false && matchesCity(v, targetCity, false))
-      .map((v) => ({
-        key: `vip-venue-${v._id}`,
-        type: 'VIP_VENUE',
-        badge: 'VIP Venue',
-        route: `/vip/${v._id}`,
-        title: v.title || 'VIP Lounge',
-        location: formatLocation(v, activeCityContext),
-        image: v.images?.[0] || FALLBACK_IMAGES.VIP_VENUE,
-        price: Number(v.depositAmount || v.pricePerNight || 0),
-        unit: 'deposit'
-      }));
-
-    const vipServices = rawData.vipServices
-      .filter((s) => s && s.isAvailable !== false && matchesCity(s, targetCity, false))
-      .map((s) => ({
-        key: `vip-service-${s._id}`,
-        type: 'VIP_SERVICE',
-        badge: 'VIP Service',
-        route: `/vip/services/${s._id}`,
-        title: s.title || 'VIP Concierge',
-        location: formatLocation(s, activeCityContext),
-        image: s.images?.[0] || FALLBACK_IMAGES.VIP_SERVICE,
-        price: Number(s.pricePerDay || s.price || 0),
-        unit: 'day'
-      }));
-
-    // Round-robin interleave across Shortlets, Hotels, Cars, VIP Venues, and VIP Services (capped at 10)
     const buckets = [shortlets, hotels, cars, vipVenues, vipServices];
     const interleaved = [];
     let pointer = 0;
@@ -263,7 +275,6 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
 
   return (
     <section className="mb-8 sm:mb-10 pb-7 sm:pb-8 border-b border-gray-100 animate-in fade-in duration-500">
-      {/* Header + Desktop Carousel Arrows */}
       <div className="flex items-end justify-between gap-4 mb-4 sm:mb-5">
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight">
@@ -298,7 +309,6 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
         )}
       </div>
 
-      {/* Carousel Wrapper with Blinking Right Scroll Hint */}
       <div className="relative">
         {!loading && !hasScrolled && canScrollRight && (
           <button
@@ -311,7 +321,6 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
           </button>
         )}
 
-        {/* Horizontal Scroll Track */}
         <div
           ref={scrollContainerRef}
           onScroll={updateScrollButtons}
@@ -335,7 +344,6 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
                   to={item.route}
                   className="group w-[172px] sm:w-[216px] md:w-[236px] shrink-0 snap-start block focus:outline-none"
                 >
-                  {/* Card Media */}
                   <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 mb-2.5 border border-gray-100">
                     <img
                       src={item.image}
@@ -352,7 +360,6 @@ export default function FeaturedExperiencesCarousel({ activeCityContext = 'Lagos
                     </div>
                   </div>
 
-                  {/* Card Copy */}
                   <div className="space-y-0.5 px-0.5">
                     <h3 className="text-xs sm:text-sm font-bold text-gray-900 truncate group-hover:text-brand-primary transition-colors">
                       {item.title}

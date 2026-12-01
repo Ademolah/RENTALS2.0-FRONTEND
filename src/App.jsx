@@ -85,7 +85,7 @@ const getVisitCount = () => {
 const visitCount = getVisitCount();
 
 function App() {
-  const [activeCategory, setActiveCategory] = useState('shortlet');
+  const [activeCategory, setActiveCategory] = useState('discover');
   const [searchFilters, setSearchFilters] = useState({});
   const [selectedCity, setSelectedCity] = useState(() => localStorage.getItem(CITY_KEY) || 'Lagos');
   const [showCityModal, setShowCityModal] = useState(() => visitCount <= MAX_CITY_MODAL_VISITS && !sessionStorage.getItem(CITY_MODAL_SEEN_KEY));

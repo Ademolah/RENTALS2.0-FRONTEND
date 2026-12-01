@@ -3,6 +3,7 @@ import { Loader2, Building, ShieldCheck } from 'lucide-react';
 import { getVipEstablishments, getVipServices } from '../api/vip';
 import { VipSectionHeader } from './VipSectionHeader';
 import VipCard from './VipCard';
+import { shuffleArray } from '../utils/shuffle';
 
 const MOBILE_VERTICAL_CAP = 6;
 
@@ -39,13 +40,15 @@ export default function VipListingView({ defaultLocation: selectedLocation }) {
 
   const filterByLocation = (items, targetCity) => {
     const availableItems = items.filter((item) => item && item.isAvailable !== false);
-    if (!targetCity) return availableItems;
+    if (!targetCity) return shuffleArray(availableItems);
     const target = targetCity.toLowerCase();
-    return availableItems.filter((item) => {
-      const state = (item.address?.state || '').toLowerCase();
-      const city = (item.address?.city || '').toLowerCase();
-      return state.includes(target) || city.includes(target);
-    });
+    return shuffleArray(
+      availableItems.filter((item) => {
+        const state = (item.address?.state || '').toLowerCase();
+        const city = (item.address?.city || '').toLowerCase();
+        return state.includes(target) || city.includes(target);
+      })
+    );
   };
 
   const filteredEstablishments = useMemo(

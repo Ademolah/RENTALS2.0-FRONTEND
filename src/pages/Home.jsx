@@ -3,13 +3,14 @@ import PropertyCard from '../components/PropertyCard';
 import CarCard from '../components/CarCard'; 
 import HotelListingView from '../components/HotelCard'; 
 import VipListingView from '../components/VipListingView';
-import FeaturedExperiencesCarousel from '../components/FeaturedExperiencesCarousel';
+import LandingView from '../components/LandingView';
 import { getProperties } from '../api/properties';
 import { getCars } from '../api/car'; 
 import { Loader2, Search } from 'lucide-react';
 import FloatingPriceTag from '../components/FloatingPriceTag';
 import CitySwitcher from '../components/CitySwitcher';
 import { parseBookedRanges, rangeOverlapsBooking } from '../utils/availability';
+import { shuffleArray } from '../utils/shuffle';
 
 const MOBILE_VERTICAL_CAP = 6;
 
@@ -33,7 +34,8 @@ const mapPropertyCardProps = (item, activeCityContext) => ({
 
 export default function Home({
   searchFilters = {},
-  activeCategory = 'SHORTLET',
+  activeCategory = 'discover',
+  onCategoryChange,
   activeCityContext = 'Lagos',
   onCityChange
 }) {
@@ -42,12 +44,17 @@ export default function Home({
   const [loading, setLoading] = useState(true);
   const searchTerm = (searchFilters.location || '').toLowerCase().trim();
 
+  const normalizedCategory = activeCategory.toLowerCase();
+  const isLanding = normalizedCategory === 'discover' || normalizedCategory === 'all';
+  const isHotel = normalizedCategory === 'hotel';
+  const isVip = normalizedCategory === 'vip' || normalizedCategory === 'vip reservation';
+  const isCar = normalizedCategory === 'car';
+  const isShortletView = normalizedCategory === 'shortlet';
+
   useEffect(() => {
     async function fetchListings() {
-      const normalizedCategory = activeCategory.toLowerCase();
-      
-      // Hotel & VIP handle their own state internally
-      if (normalizedCategory === 'hotel' || normalizedCategory === 'vip reservation' || normalizedCategory === 'vip') {
+      // Landing, Hotel & VIP handle their own state internally
+      if (isLanding || isHotel || isVip) {
         setLoading(false);
         return;
       }
@@ -56,7 +63,7 @@ export default function Home({
       try {
         let responseData;
         
-        if (normalizedCategory === 'car') {
+        if (isCar) {
           responseData = await getCars(); 
         } else {
           responseData = await getProperties({ category: activeCategory });
@@ -66,12 +73,13 @@ export default function Home({
           ? responseData
           : responseData?.data?.properties || responseData?.data?.cars || responseData?.properties || responseData?.cars || (Array.isArray(responseData?.data) ? responseData.data : []);
 
-        results = results.filter(item => item.isAvailable !== false);
+        // Filter out paused listings and shuffle order so older listings get equal top visibility
+        results = shuffleArray(results.filter(item => item.isAvailable !== false));
 
         // --- CITY CONTEXT ENFORCEMENT ---
         const targetCity = activeCityContext.toLowerCase().trim();
 
-        if (normalizedCategory !== 'car') {
+        if (!isCar) {
           results = results.filter(item => {
             const city = (item.address?.city || item.location?.city || '').toLowerCase();
             const state = (item.address?.state || item.location?.state || '').toLowerCase();
@@ -91,7 +99,7 @@ export default function Home({
         }
 
         // Guest Capacity Filter
-        if (normalizedCategory !== 'car') {
+        if (!isCar) {
           const requestedGuests = (Number(searchFilters.adults) || 0) + (Number(searchFilters.children) || 0);
           if (requestedGuests > 0) {
             results = results.filter(prop => (prop.maxGuests || prop.capacity?.guests || 1) >= requestedGuests);
@@ -144,10 +152,6 @@ export default function Home({
     fetchListings();
   }, [activeCategory, activeCityContext, JSON.stringify(searchFilters)]);
 
-  const isHotel = activeCategory.toLowerCase() === 'hotel';
-  const isVip = activeCategory.toLowerCase() === 'vip' || activeCategory.toLowerCase() === 'vip reservation';
-  const isCar = activeCategory.toLowerCase() === 'car';
-  const isDefaultShortletView = activeCategory.toLowerCase() === 'shortlet';
   const hasActiveSearch = Boolean(
     searchTerm ||
     searchFilters.checkIn ||
@@ -164,13 +168,14 @@ export default function Home({
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <CitySwitcher activeCity={activeCityContext} onChange={onCityChange} />
 
-      {/* Top Horizontal Showcase on Default Homepage */}
-      {isDefaultShortletView && !hasActiveSearch && (
-        <FeaturedExperiencesCarousel activeCityContext={activeCityContext} />
-      )}
-
-      {/* Hotel View */}
-      {isHotel ? (
+      {/* Dedicated Landing / Discovery View */}
+      {isLanding ? (
+        <LandingView
+          activeCityContext={activeCityContext}
+          searchFilters={searchFilters}
+          onCategoryChange={onCategoryChange}
+        />
+      ) : isHotel ? (
         <HotelListingView activeCityContext={activeCityContext} searchFilters={searchFilters} />
       ) : isVip ? (
         <VipListingView 
@@ -195,7 +200,7 @@ export default function Home({
         </div>
       ) : (
         <>
-          {isDefaultShortletView && !hasActiveSearch && (
+          {isShortletView && !hasActiveSearch && (
             <div className="flex items-center justify-between mb-4 sm:mb-5">
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight">
                 Shortlets in {activeCityContext}
@@ -225,7 +230,6 @@ export default function Home({
 
           {isCar ? (
             <>
-              {/* Mobile Layout: Capped at 6 compact cards vertically, remainder in horizontal snap shelf */}
               <div className="sm:hidden">
                 <div className="grid grid-cols-2 gap-x-3.5 gap-y-6">
                   {mobileVerticalListings.map((item) => (
@@ -255,7 +259,6 @@ export default function Home({
                 )}
               </div>
 
-              {/* Desktop & Tablet Grid */}
               <div className="hidden sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 gap-y-10">
                 {displayedListings.map((item) => (
                   <CarCard key={item._id} car={item} />
@@ -264,7 +267,6 @@ export default function Home({
             </>
           ) : (
             <>
-              {/* Mobile Layout: Capped at 6 compact cards vertically, remainder in horizontal snap shelf */}
               <div className="sm:hidden">
                 <div className="grid grid-cols-2 gap-x-3.5 gap-y-6">
                   {mobileVerticalListings.map((item) => (
@@ -299,7 +301,6 @@ export default function Home({
                 )}
               </div>
 
-              {/* Desktop & Tablet Grid */}
               <div className="hidden sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 gap-y-10">
                 {displayedListings.map((item) => (
                   <PropertyCard

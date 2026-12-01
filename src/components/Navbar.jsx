@@ -3,11 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Key, Building2, Menu, UserCircle, LogOut, LayoutDashboard,
   CarFront, Crown, ChevronRight, User as UserIcon,
-  Sparkles, LogIn, Bell, Map, Heart, Briefcase
+  Bell, Heart, Briefcase
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
-import AuthModal from './AuthModal'
+import AuthModal from './AuthModal';
 
 export default function Navbar({ activeCategory, onCategoryChange }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -16,7 +16,6 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
   const navigate = useNavigate();
   const menuRef = useRef(null);
 
-  // Close the dropdown when anything outside it is clicked or tapped
   useEffect(() => {
     if (!isMenuOpen) return;
     const handleClickOutside = (event) => {
@@ -55,6 +54,12 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
     }
   };
 
+  const handleLogoClick = () => {
+    if (onCategoryChange) {
+      onCategoryChange('discover');
+    }
+  };
+
   return (
     <>
       {/* TOP NAVBAR */}
@@ -63,16 +68,15 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
           <div className="flex justify-between items-center h-20">
             
             <div className="flex-shrink-0">
-            <Link to="/" className="flex items-center group">
-              <img
-                src="/logo-coral.png"
-                alt="Rentals Africa"
-                className="h-6 w-auto sm:h-7 md:h-8 object-contain transition-transform duration-300 group-hover:scale-[1.02] select-none"
-                draggable="false"
-              />
-            </Link>
-          </div>
-
+              <Link to="/" onClick={handleLogoClick} className="flex items-center group">
+                <img
+                  src="/logo-coral.png"
+                  alt="Rentals Africa"
+                  className="h-6 w-auto sm:h-7 md:h-8 object-contain transition-transform duration-300 group-hover:scale-[1.02] select-none"
+                  draggable="false"
+                />
+              </Link>
+            </div>
 
             <div className="hidden md:flex flex-1 justify-center px-8">
               <div className="flex space-x-1 bg-gray-50 p-1 rounded-full border border-gray-100 shadow-inner">
@@ -115,9 +119,6 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
               <button
                 onClick={() => {
                   if (!user) { setShowAuthModal(true); return; }
-                  // A plain guest has no verified host application yet — send them through
-                  // the real NIN/address verification flow instead of straight into the
-                  // Landlord Dashboard, which used to happen regardless of actual role.
                   if (user.role?.toUpperCase() === 'USER') { navigate('/become-host'); return; }
                   redirectUserByRole('LANDLORD');
                 }}
@@ -269,33 +270,28 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
                     ) : (
                       <div className="p-1">
                         <div className="relative bg-black rounded-2xl p-6 border border-neutral-800 shadow-2xl text-left">
-  
-                        {/* Architectural Corner Accent */}
-                        <div className="flex items-center space-x-3 mb-5">
-                          <div className="w-1 h-3.5 bg-amber-400 rounded-full"></div>
-                          <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-[0.25em]">
-                            Member Portal
-                          </span>
+                          <div className="flex items-center space-x-3 mb-5">
+                            <div className="w-1 h-3.5 bg-amber-400 rounded-full"></div>
+                            <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-[0.25em]">
+                              Member Portal
+                            </span>
+                          </div>
+
+                          <h4 className="text-xl font-extrabold text-neutral-100 tracking-tight leading-snug">
+                            Exclusive Access
+                          </h4>
+                          
+                          <p className="text-xs font-normal text-neutral-400 mt-2 mb-6 leading-relaxed">
+                            Sign in to manage your reservations, access saved shortlets, and unlock private VIP fleet rentals.
+                          </p>
+
+                          <button
+                            onClick={() => { setIsMenuOpen(false); setShowAuthModal(true); }}
+                            className="w-full py-3.5 bg-neutral-100 hover:bg-white text-black rounded-xl text-xs font-bold tracking-wider uppercase transition-all duration-200 active:scale-[0.98]"
+                          >
+                            Sign In or Register
+                          </button>
                         </div>
-
-                        {/* Headline & Subtitle */}
-                        <h4 className="text-xl font-extrabold text-neutral-100 tracking-tight leading-snug">
-                          Exclusive Access
-                        </h4>
-                        
-                        <p className="text-xs font-normal text-neutral-400 mt-2 mb-6 leading-relaxed">
-                          Sign in to manage your reservations, access saved shortlets, and unlock private VIP fleet rentals.
-                        </p>
-
-                        {/* High-End Primary Button */}
-                        <button
-                          onClick={() => { setIsMenuOpen(false); setShowAuthModal(true); }}
-                          className="w-full py-3.5 bg-neutral-100 hover:bg-white text-black rounded-xl text-xs font-bold tracking-wider uppercase transition-all duration-200 active:scale-[0.98]"
-                        >
-                          Sign In or Register
-                        </button>
-                        
-                      </div>
                       </div>
                     )}
                   </div>
@@ -329,7 +325,6 @@ export default function Navbar({ activeCategory, onCategoryChange }) {
         </div>
       </div>
 
-      {/* 5. PASS THE GLOBAL CONTEXT TO THE MODAL COMPONENT */}
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
     </>
   );

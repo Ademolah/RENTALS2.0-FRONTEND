@@ -24,7 +24,7 @@ const VIP_SERVICES = [
 
 const stripTime = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-export default function AdvancedSearch({ onSearch, activeCityContext, activeCategory = 'shortlet' }) {
+export default function AdvancedSearch({ onSearch, activeCityContext, activeCategory = 'discover' }) {
   const [activeMenu, setActiveMenu] = useState(null); 
   const [location, setLocation] = useState('');
   const [serviceType, setServiceType] = useState('');
@@ -40,14 +40,13 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
   const [currentMonth, setCurrentMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [hoveredDate, setHoveredDate] = useState(null);
 
-  // --- ENHANCED CONTEXTUAL CATEGORIZATION ---
   const normalizedCategory = activeCategory.toLowerCase();
+  const isDiscover = normalizedCategory === 'discover' || normalizedCategory === 'all';
   const isCar = normalizedCategory === 'car' || normalizedCategory === 'cars';
   const isVip = normalizedCategory === 'vip';
   const isHotel = normalizedCategory === 'hotel' || normalizedCategory === 'hotels';
-  const isStandard = !isCar && !isVip; // Catches both shortlets and hotels for standard layout
+  const isStandard = !isCar && !isVip;
 
-  // Automatically clear search bar inputs when switching service categories
   useEffect(() => {
     setLocation('');
     setCheckIn('');
@@ -57,12 +56,10 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
     setActiveMenu(null);
   }, [activeCategory]);
 
-  // A neighborhood from the previous city no longer applies after switching city
   useEffect(() => {
     setLocation('');
   }, [activeCityContext]);
 
-  // Prevent background scrolling when mobile modal is open
   useEffect(() => {
     if (isMobileModalOpen) {
       document.body.style.overflow = 'hidden';
@@ -72,7 +69,6 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
     return () => { document.body.style.overflow = 'unset'; };
   }, [isMobileModalOpen]);
 
-  // Desktop click-outside handler
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (searchBarRef.current && !searchBarRef.current.contains(event.target)) {
@@ -160,7 +156,6 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
       } else if (isVip) {
         onSearch({ serviceType, date: checkIn, location });
       } else {
-        // Handles both Shortlets and Hotels perfectly
         onSearch({ location, checkIn, checkOut, adults: guests.adults, children: guests.children });
       }
     }
@@ -252,6 +247,12 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
   const totalGuests = guests.adults + guests.children;
   const activeMenuIsDate = activeMenu === 'checkIn' || activeMenu === 'checkOut';
 
+  const standardWherePlaceholder = isDiscover
+    ? 'Search Lekki, Ikoyi, Maitama...'
+    : isHotel
+      ? 'Search destinations or hotels'
+      : 'Search neighborhoods';
+
   return (
     <div className="w-full flex justify-center mt-4 md:mt-8 px-4 z-40 relative" ref={searchBarRef}>
       
@@ -309,7 +310,7 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
           <>
             <button onClick={() => setActiveMenu('location')} className={`flex-1 text-left pl-8 pr-4 py-3.5 rounded-full transition-colors relative z-10 ${activeMenu === 'location' ? 'bg-white shadow-xl' : 'hover:bg-gray-200/50'}`}>
               <div className="text-[11px] font-extrabold tracking-widest text-gray-900 uppercase">Where</div>
-              <input type="text" placeholder={isHotel ? "Search destinations or hotels" : "Search neighborhoods"} value={location} onChange={(e) => setLocation(e.target.value)} className="w-full bg-transparent outline-none text-sm text-gray-900 placeholder-gray-500 font-medium truncate mt-0.5" />
+              <input type="text" placeholder={standardWherePlaceholder} value={location} onChange={(e) => setLocation(e.target.value)} className="w-full bg-transparent outline-none text-sm text-gray-900 placeholder-gray-500 font-medium truncate mt-0.5" />
             </button>
             <button onClick={() => setActiveMenu('checkIn')} className={`flex-1 text-left px-6 py-3.5 rounded-full transition-colors relative z-10 ${activeMenu === 'checkIn' ? 'bg-white shadow-xl' : 'hover:bg-gray-200/50'}`}>
               <div className="text-[11px] font-extrabold tracking-widest text-gray-900 uppercase">Check in</div>
@@ -448,11 +449,9 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
         </div>
       </div>
 
-      {/* MOBILE ACCORDION MODAL (WORLD-CLASS IMPLEMENTATION) */}
+      {/* MOBILE ACCORDION MODAL */}
       {isMobileModalOpen && (
         <div className="fixed inset-0 bg-[#f7f7f7] z-[9999] md:hidden flex flex-col animate-in slide-in-from-bottom-full duration-300">
-          
-          {/* Header */}
           <div className="px-4 py-5 flex items-center justify-between bg-[#f7f7f7]">
             <button onClick={() => setIsMobileModalOpen(false)} className="p-2 bg-white rounded-full shadow-sm border border-gray-200 active:scale-90 transition-transform">
               <X className="w-5 h-5 text-gray-900" />
@@ -462,10 +461,7 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
             </button>
           </div>
           
-          {/* Accordion Body */}
           <div className="flex-1 overflow-y-auto px-4 pb-32 space-y-3 custom-scrollbar">
-            
-            {/* VIP Service Card */}
             {isVip && (
                <div className={`rounded-3xl transition-all duration-300 overflow-hidden ${activeMenu === 'service' ? 'bg-white shadow-xl p-6 border-transparent' : 'bg-white shadow-sm p-4 border border-gray-200 active:scale-[0.98]'}`}>
                 {activeMenu === 'service' ? (
@@ -490,7 +486,6 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
               </div>
             )}
 
-            {/* Location Card */}
             <div className={`rounded-3xl transition-all duration-300 overflow-hidden ${activeMenu === 'location' ? 'bg-white shadow-xl p-6 border-transparent' : 'bg-white shadow-sm p-4 border border-gray-200 active:scale-[0.98]'}`}>
               {activeMenu === 'location' ? (
                 <div className="animate-in fade-in duration-300">
@@ -499,7 +494,7 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
                   </h2>
                   <div className="relative mb-4">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-900" />
-                    <input autoFocus type="text" placeholder={isCar ? "Search city or airport" : (isHotel ? "Search cities or hotels" : "Search neighborhoods")} value={location} onChange={(e) => setLocation(e.target.value)} className="w-full pl-12 pr-5 py-4 bg-[#f7f7f7] rounded-xl outline-none font-bold text-gray-900 text-base" />
+                    <input autoFocus type="text" placeholder={isCar ? "Search city or airport" : standardWherePlaceholder} value={location} onChange={(e) => setLocation(e.target.value)} className="w-full pl-12 pr-5 py-4 bg-[#f7f7f7] rounded-xl outline-none font-bold text-gray-900 text-base" />
                   </div>
                   <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto custom-scrollbar">
                     {displayedDestinations.map(dest => (
@@ -515,7 +510,6 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
               )}
             </div>
 
-            {/* Calendar Card */}
             <div className={`rounded-3xl transition-all duration-300 overflow-hidden ${activeMenuIsDate ? 'bg-white shadow-xl p-6 border-transparent' : 'bg-white shadow-sm p-4 border border-gray-200 active:scale-[0.98]'}`}>
               {activeMenuIsDate ? (
                 <div className="animate-in fade-in duration-300">
@@ -540,7 +534,6 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
               )}
             </div>
 
-            {/* Guests Card (Standard Only) */}
             {isStandard && (
               <div className={`rounded-3xl transition-all duration-300 overflow-hidden ${activeMenu === 'guests' ? 'bg-white shadow-xl p-6 border-transparent' : 'bg-white shadow-sm p-4 border border-gray-200 active:scale-[0.98]'}`}>
                 {activeMenu === 'guests' ? (
@@ -577,10 +570,8 @@ export default function AdvancedSearch({ onSearch, activeCityContext, activeCate
                 )}
               </div>
             )}
-
           </div>
 
-          {/* Fixed Bottom Action Bar */}
           <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-[0_-10px_20px_rgba(0,0,0,0.05)] flex justify-between items-center">
             <span className="font-semibold underline text-gray-900 cursor-pointer active:opacity-50" onClick={clearAll}>
               Clear all
