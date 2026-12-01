@@ -3,6 +3,7 @@ import PropertyCard from '../components/PropertyCard';
 import CarCard from '../components/CarCard'; 
 import HotelListingView from '../components/HotelCard'; 
 import VipListingView from '../components/VipListingView';
+import FeaturedExperiencesCarousel from '../components/FeaturedExperiencesCarousel';
 import { getProperties } from '../api/properties';
 import { getCars } from '../api/car'; 
 import { Loader2, Search } from 'lucide-react';
@@ -137,10 +138,23 @@ export default function Home({
 
   const isHotel = activeCategory.toLowerCase() === 'hotel';
   const isVip = activeCategory.toLowerCase() === 'vip' || activeCategory.toLowerCase() === 'vip reservation';
+  const isDefaultShortletView = activeCategory.toLowerCase() === 'shortlet';
+  const hasActiveSearch = Boolean(
+    searchTerm ||
+    searchFilters.checkIn ||
+    searchFilters.checkOut ||
+    Number(searchFilters.adults) > 0 ||
+    Number(searchFilters.children) > 0
+  );
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <CitySwitcher activeCity={activeCityContext} onChange={onCityChange} />
+
+      {/* Top Horizontal Showcase (Hotels, Cars & VIPs) on Default Homepage */}
+      {isDefaultShortletView && !hasActiveSearch && (
+        <FeaturedExperiencesCarousel activeCityContext={activeCityContext} />
+      )}
 
       {/* Hotel View */}
       {isHotel ? (
@@ -169,6 +183,14 @@ export default function Home({
         </div>
       ) : (
         <>
+          {isDefaultShortletView && !hasActiveSearch && (
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight">
+                Shortlets in {activeCityContext}
+              </h2>
+            </div>
+          )}
+
           {activeCategory.toLowerCase() === 'car' && (
             <div className="mb-10 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
               <h2 className="text-3xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-brand-primary to-blue-600 mb-4 tracking-tight">
