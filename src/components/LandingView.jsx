@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { ArrowRight, Loader2, Search, Play, X } from 'lucide-react';
+import { ArrowRight, Loader2, Search, Play } from 'lucide-react';
 import FeaturedExperiencesCarousel from './FeaturedExperiencesCarousel';
 import PropertyCard from './PropertyCard';
 import { PremiumHotelCard } from './HotelCard';
@@ -482,7 +482,6 @@ export default function LandingView({
                       <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 w-16 h-1.5 rounded-full bg-neutral-900/90 border border-white/10 pointer-events-none" />
 
                       {isVideoPlaying ? (
-                        <>
                           <video
                             ref={videoRef}
                             src="/Rentals.mp4"
@@ -493,16 +492,7 @@ export default function LandingView({
                             onEnded={() => setIsVideoPlaying(false)}
                             className="w-full h-full object-cover bg-black"
                           />
-                          <button
-                            type="button"
-                            onClick={() => setIsVideoPlaying(false)}
-                            aria-label="Close video"
-                            className="absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/75 hover:bg-black text-white border border-white/20 backdrop-blur-md flex items-center justify-center transition-colors"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </>
-                      ) : (
+                        ) : (
                         <button
                           type="button"
                           onClick={() => setIsVideoPlaying(true)}
