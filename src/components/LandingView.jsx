@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { ArrowRight, Loader2, Search } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { ArrowRight, Loader2, Search, Play, X } from 'lucide-react';
 import FeaturedExperiencesCarousel from './FeaturedExperiencesCarousel';
 import PropertyCard from './PropertyCard';
 import { PremiumHotelCard } from './HotelCard';
@@ -86,6 +86,8 @@ export default function LandingView({
     vipServices: []
   });
   const [loading, setLoading] = useState(true);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const videoRef = useRef(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -132,6 +134,14 @@ export default function LandingView({
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (isVideoPlaying && videoRef.current) {
+      videoRef.current.play().catch(() => {
+        // Fallback if browser blocks unmuted autoplay; native controls remain active
+      });
+    }
+  }, [isVideoPlaying]);
 
   // Shuffle city pools once per data load or city switch so every visit surfaces a fresh mix
   const shuffledCityPools = useMemo(() => {
@@ -250,8 +260,6 @@ export default function LandingView({
     <div className="w-full pb-16 md:pb-8 animate-in fade-in duration-500">
       {/* Editorial Hero Headline */}
       <header className="mb-6 sm:mb-8">
-        
-
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div className="max-w-2xl">
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-gray-900 leading-[1.15]">
@@ -398,6 +406,149 @@ export default function LandingView({
                     property={mapPropertyProps(item, activeCityContext)}
                   />
                 ))}
+              </div>
+            </section>
+          )}
+
+          {/* Editorial Brand Film Showcase ("Who We Are") */}
+          {!hasActiveSearch && (
+            <section
+              aria-label="Who We Are"
+              className="relative rounded-[2rem] bg-neutral-950 border border-neutral-800/90 overflow-hidden px-5 py-8 sm:px-10 sm:py-12 md:px-14 shadow-[0_24px_60px_rgba(0,0,0,0.16)]"
+            >
+              {/* Subtle Architectural Hairline Accent */}
+              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/50 to-transparent pointer-events-none" />
+
+              <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8 md:gap-12">
+                {/* Left Column: Editorial Copy */}
+                <div className="w-full md:max-w-lg text-center md:text-left">
+                  <div className="inline-flex items-center space-x-2.5 mb-3">
+                    <span className="w-1.5 h-3.5 rounded-full bg-brand-primary" />
+                    <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-neutral-400">
+                      Rentals Africa
+                    </span>
+                  </div>
+
+                  <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight leading-tight">
+                    Who We Are
+                  </h2>
+
+                  <p className="text-xs sm:text-sm md:text-base text-neutral-300 mt-3 leading-relaxed">
+                    A single standard of luxury across Nigeria’s premier cities—combining inspected shortlet residences, boutique hotels, chauffeured vehicles, and discreet VIP concierge under one roof.
+                  </p>
+
+                  {/* Minimal Editorial Metrics */}
+                  <div className="grid grid-cols-3 gap-3 mt-6 pt-6 border-t border-neutral-800/90 text-left">
+                    <div>
+                      <p className="text-sm sm:text-lg font-extrabold text-white">100%</p>
+                      <p className="text-[10px] sm:text-xs text-neutral-400 mt-0.5">
+                        Inspected Stays
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm sm:text-lg font-extrabold text-white">Lagos &amp; Abuja</p>
+                      <p className="text-[10px] sm:text-xs text-neutral-400 mt-0.5">
+                        Prime Districts
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm sm:text-lg font-extrabold text-amber-400">24/7</p>
+                      <p className="text-[10px] sm:text-xs text-neutral-400 mt-0.5">
+                        Guest Concierge
+                      </p>
+                    </div>
+                  </div>
+
+                  {!isVideoPlaying && (
+                    <div className="mt-6 flex justify-center md:justify-start">
+                      <button
+                        type="button"
+                        onClick={() => setIsVideoPlaying(true)}
+                        className="inline-flex items-center gap-2.5 px-5 py-3 rounded-full bg-white text-neutral-950 hover:bg-neutral-100 text-xs font-extrabold uppercase tracking-wider transition-all active:scale-[0.98] shadow-lg"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-neutral-950" />
+                        <span>Play Brand Film</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Column: Bespoke Portrait Phone-Screen Frame (9:18 / 2:4 ratio) */}
+                <div className="shrink-0 flex flex-col items-center">
+                  <div className="relative w-[228px] sm:w-[252px] lg:w-[272px] aspect-[9/18] rounded-[2.6rem] p-[7px] bg-gradient-to-b from-neutral-600 via-neutral-800 to-neutral-900 shadow-[0_25px_55px_rgba(0,0,0,0.65)] ring-1 ring-white/15">
+                    {/* Inner Screen Bezel */}
+                    <div className="relative w-full h-full rounded-[2.2rem] overflow-hidden bg-black">
+                      {/* Top Hardware Speaker Pill */}
+                      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 w-16 h-1.5 rounded-full bg-neutral-900/90 border border-white/10 pointer-events-none" />
+
+                      {isVideoPlaying ? (
+                        <>
+                          <video
+                            ref={videoRef}
+                            src="/Rentals.mp4"
+                            controls
+                            autoPlay
+                            playsInline
+                            preload="auto"
+                            onEnded={() => setIsVideoPlaying(false)}
+                            className="w-full h-full object-cover bg-black"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setIsVideoPlaying(false)}
+                            aria-label="Close video"
+                            className="absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/75 hover:bg-black text-white border border-white/20 backdrop-blur-md flex items-center justify-center transition-colors"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setIsVideoPlaying(true)}
+                          aria-label="Play Who We Are video"
+                          className="group relative w-full h-full flex flex-col items-center justify-between p-6 text-center focus:outline-none"
+                        >
+                          {/* Architectural Cover Background */}
+                          <img
+                            src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=800&q=80"
+                            alt="Who We Are - Rentals Africa"
+                            loading="lazy"
+                            className="absolute inset-0 w-full h-full object-cover opacity-55 group-hover:scale-105 transition-transform duration-700 ease-out"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/60" />
+
+                          {/* Top Screen Tag */}
+                          <div className="relative z-10 mt-5">
+                            <span className="inline-block px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[9px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                              Our Story
+                            </span>
+                          </div>
+
+                          {/* Center Interactive Play Icon */}
+                          <div className="relative z-10 flex flex-col items-center">
+                            <div className="w-16 h-16 rounded-full bg-white/95 group-hover:bg-brand-primary text-neutral-950 group-hover:text-white flex items-center justify-center shadow-[0_12px_32px_rgba(0,0,0,0.45)] transition-all duration-300 group-hover:scale-110">
+                              <Play className="w-6 h-6 fill-current ml-0.5" />
+                            </div>
+                            <span className="mt-3 text-sm font-extrabold tracking-tight text-white">
+                              Who We Are
+                            </span>
+                            <span className="text-[11px] text-neutral-300 mt-0.5">
+                              Tap to watch
+                            </span>
+                          </div>
+
+                          {/* Bottom Screen Caption */}
+                          <div className="relative z-10 w-full pt-3 border-t border-white/10">
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-400">
+                              Rentals Africa
+                            </p>
+                          </div>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             </section>
           )}
